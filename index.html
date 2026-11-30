@@ -595,7 +595,7 @@ html.a11y-dark :is(button,a,input,select,textarea,summary,[tabindex]):focus-visi
 // ゲームの共通部品 game-core。ひな形: satou-aaaaa/shared-workflows の template/core/core.js。
 // ゲームでは直さない。index.html の core:begin〜core:end の印のあいだに node scripts/sync-template.mjs <ゲームのフォルダ> で写す
 // （ファイルを足さないので sw.js の SHELL は変えない）。ゲームからは window.Core で使う。
-// 共通部品の版: 10
+// 共通部品の版: 11
 //   1: 2026-11-21 ゲームごとに手で写していた小さな関数を1か所に集めた。40本で同じ役目の関数が何通りにも分かれ
 //      （お知らせの帯 11通り・振動 10通り・文字を安全にする esc 4通り・数の読み込み num 2通り）、
 //      「動きを減らす」でも振動する・お知らせが読み上げられない・num の直し（#410）が22本に届かない・esc が " を変えない、が起きていた
@@ -622,7 +622,7 @@ html.a11y-dark :is(button,a,input,select,textarea,summary,[tabindex]):focus-visi
 //      （MDN「Navigator: share()」: 押したその場でだけ呼ぶ・やめたら AbortError）。共有する文は公開の URL（? と # を外す）とゲームの名前・結果だけ
 //      （遊ぶ人の名前・引き継ぎの #hk=・記録の中身は入れない）。どれも押した人が自分で選んで進むリンクで、外へ勝手に送らない
 //   9: 2026-11-27 「？」を 44px の丸にし、いつも 52px 空けるのをやめた。ホームで重なるときだけ要るぶん空け、ほかの画面・空けられないホームでは重なるあいだ隠す。
-//      いつも空けると、1画面目に入れる決まりのあるゲーム（部首たしざん・かさね染め・星座つなぎ・切符10）の QA が落ちた
+//      いつも空けると、1画面目に入れる決まりのあるゲーム4本の QA が落ちた
 //      （incidents/2026-11-27-help-button-pushed-content.md）
 //      Core.screens.route で「戻る」の前のスクロール位置をブラウザが当て直さないようにした（history.scrollRestoration = "manual"）
 //  10: 2026-11-29 Ko-fi の応援を、流し見されない「丸いカップのボタン」にした（satou さん「丸っこいアイコンに」「流し見されちゃう」）。
@@ -630,6 +630,9 @@ html.a11y-dark :is(button,a,input,select,textarea,summary,[tabindex]):focus-visi
 //      （ゲームの HTML は変えず、下の KOFI_CSS が href で見つけて形を付ける。カップは ::before なのでリンクの字は変わらない）。
 //      出す場面は前のまま（結果は条件を満たした日だけ・動かさない・光らせない）。Ko-fi ヘルプ「Can I use the Ko-fi logo to promote my page?」
 //      （ロゴ・カップは自分のページの宣伝に使ってよい）・NN/g「Donations on Nonprofit Websites」（寄付の入口は目に入り、何のお金か分かる言葉で）
+//  11: 2026-11-30 Ko-fi のボタンの字の後ろに色を敷くのをやめた（枠とカップだけ）。リンクの色が 4.5:1 すれすれのゲーム4本で
+//      コントラストが足りず、写しの QA が落ちた。写す部品のコメントからゲームの名前を外した（写し元の名前が残らない検査にかかった）
+//      （incidents/2026-11-30-template-sync-red.md）
 // 決まり: 外へ通信しない。ゲームの関数の名前（toast・buzz など）は上書きしない（Core.toast などで呼ぶ）。
 (function () {
   "use strict";
@@ -717,9 +720,10 @@ html.a11y-dark :is(button,a,input,select,textarea,summary,[tabindex]):focus-visi
   // 応援のボタンの形（版10）。結果の一文のボタン（a.core-kofi）と、フッター（footer）の Ko-fi のリンクに付ける。
   // ゲームが自分で形を付けた Ko-fi のボタン（天秤の書の帯など）は触らない。フッターが footer でないゲームは、リンクに class="core-kofi" を付ければ同じ形になる
   // 文字の色はゲームのリンクの色のまま（ゲームごとの地の色で読めるように）、枠とカップの丸だけを足す。押しやすい 44px
-  const KOFI_CSS = `a.core-kofi,footer a[href="${KOFI}"]{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box;min-height:44px;margin:6px 0;padding:4px 14px 4px 5px;border:2px solid #c9a46f;border-radius:999px;background:rgba(243,226,199,.22);font-weight:700;text-decoration:none;vertical-align:middle;line-height:1.3}`
+  // 字の後ろには色を敷かない（薄いクリーム色を敷いたら、リンクの色が 4.5:1 すれすれのゲーム4本でコントラストが足りなくなった。2026-11-30 incidents/2026-11-30-template-sync-red.md）
+  const KOFI_CSS = `a.core-kofi,footer a[href="${KOFI}"]{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box;min-height:44px;margin:6px 0;padding:4px 14px 4px 5px;border:2px solid #c9a46f;border-radius:999px;background:none;font-weight:700;text-decoration:none;vertical-align:middle;line-height:1.3}`
     + `a.core-kofi::before,footer a[href="${KOFI}"]::before{content:"☕";display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:#f3e2c7;font-size:17px;line-height:1}`
-    + `a.core-kofi:hover,footer a[href="${KOFI}"]:hover{background:rgba(243,226,199,.45)}`
+    + `a.core-kofi:hover,footer a[href="${KOFI}"]:hover{text-decoration:underline}`
     + `html.a11y-dark a.core-kofi::before,html.a11y-dark footer a[href="${KOFI}"]::before{background:#4a3c2a}`;
   if (doc.createElement && doc.getElementById && !doc.getElementById("core-kofi-css")) {
     const s = doc.createElement("style");
@@ -936,7 +940,7 @@ html.a11y-dark :is(button,a,input,select,textarea,summary,[tabindex]):focus-visi
       for (const k of Object.keys(map || {})) if (typeof map[k] === "function") views.set(k, map[k]);
       // 何度呼んでもよい（ゲームの home() の最初で呼ぶ）。# を消すのは最初の1回だけ（開き直したらホームから。途中の回は続きから出る）
       // 「戻る」で前の画面へ戻るとき（history.back）、ブラウザが前のスクロールの位置を後から当て直さないようにする。
-      // 当て直すと、ゲームが scrollTo(0, 0) したあとでホームが途中から出る（2026-11-27 しりとり最短。incidents/2026-11-27-help-button-pushed-content.md）
+      // 当て直すと、ゲームが scrollTo(0, 0) したあとでホームが途中から出る（2026-11-27。incidents/2026-11-27-help-button-pushed-content.md）
       if (!homeFn) try { history.scrollRestoration = "manual"; } catch (e) { /* 古いブラウザ */ }
       if (!homeFn) { addEventListener("popstate", onPop); if (hashName() && !foreign()) try { history.replaceState(null, "", bare()); } catch (e) { /* 使えない */ } }
       homeFn = home;
@@ -1170,8 +1174,8 @@ html.a11y-dark :is(button,a,input,select,textarea,summary,[tabindex]):focus-visi
     b.addEventListener("click", helpOpen);
     doc.body.appendChild(b);
     // 場所を空けるのはホーム（URL に # の無い画面）だけ。遊ぶ画面・結果の画面（#play など）では空けず、重なれば隠す。
-    // 遊んでいる途中で空けたり戻したりすると、ゲームが動かしたスクロールの行き先がずれて「次へ」が画面の外に出る（かさね染め。2026-11-27）。
-    // ホームでも、空けると1画面目に入っている押せる所が外へ出るなら空けずに隠す（星座つなぎ）
+    // 遊んでいる途中で空けたり戻したりすると、ゲームが動かしたスクロールの行き先がずれて「次へ」が画面の外に出る（2026-11-27）。
+    // ホームでも、空けると1画面目に入っている押せる所が外へ出るなら空けずに隠す
     const root = doc.documentElement;
     const ctl = () => [...doc.querySelectorAll("a[href],button,input,select,textarea,summary,[role=button]")].filter((e) => e !== b && e.getClientRects().length && !e.closest("dialog:not([open]),[hidden]") && getComputedStyle(e).position !== "fixed");
     const isHome = () => !location.hash || location.hash === "#";
@@ -1250,7 +1254,7 @@ html.a11y-dark :is(button,a,input,select,textarea,summary,[tabindex]):focus-visi
     try { window.open(u, "_blank", "noopener"); } catch (err) { /* 開けない */ }
   }, true);
 
-  window.Core = { v: 10, calm, esc, num, jstNow, today, addDays, prevDay, nextDay, md, dayNo, ymOf, ymAdd, untilNext, streak, say, toast, buzz, saveWarn, coach, feedbackUrl, feedbackInfo, bindFeedback, screens, help: helpOpen, errBar, kofi, KOFI, share };
+  window.Core = { v: 11, calm, esc, num, jstNow, today, addDays, prevDay, nextDay, md, dayNo, ymOf, ymAdd, untilNext, streak, say, toast, buzz, saveWarn, coach, feedbackUrl, feedbackInfo, bindFeedback, screens, help: helpOpen, errBar, kofi, KOFI, share };
 })();
 </script>
 <!-- core:end -->
