@@ -54,9 +54,6 @@ button.sub:disabled,button.main:disabled{opacity:.45;cursor:default}
 .title{font-weight:900;font-size:2rem;letter-spacing:.1em;text-align:center;margin:6px 0 0;color:var(--ai2);line-height:1.3;flex:none}
 .title span{color:var(--shu)}
 .lead{text-align:center;color:var(--ink2);margin:0;font-size:.95rem;line-height:1.7}
-.fsrow{display:flex;gap:6px;align-items:center;justify-content:center;font-size:.85rem;color:var(--ink2)}
-.fsrow button{all:unset;box-sizing:border-box;cursor:pointer;min-width:52px;min-height:48px;display:grid;place-items:center;border-radius:10px;border:2px solid var(--line);background:var(--paper);font-weight:900;color:var(--ink)}
-.fsrow button[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
 .tip{background:var(--paper);border:2px dashed var(--gold);border-radius:14px;padding:.6rem .9rem;font-size:.9rem;line-height:1.7;text-align:left}
 .tip b{color:var(--shu2)}
 /* 場面のようすとロボの動き */
@@ -1583,7 +1580,6 @@ Depth.setValid((t) => { if (!Object.prototype.hasOwnProperty.call(G.BY, String(t
 function fsGet() { return A11y.fs(); } // 文字の大きさは見やすさの設定（全ゲーム共通。sync-template の migrateFs）
 function fsSet(v) { A11y.set("fs", v); } // 共通の設定を変える（html の a11y-fs1〜3 も替わる）
 A11y.fsFrom(FSKEY, 2); // 前にこのゲームで選んだ大きさを引き継ぐ
-document.addEventListener("a11ychange", (e) => { if (e.detail && e.detail.key === "fs") document.querySelectorAll(".fsrow button").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.fs === e.detail.value))); }); // 見やすさの窓で変えても、ホームの「文字」の印をそろえる
 
 // ---- 日付（日本時間。だれでも同じ5問）----
 const jstNow = () => new Date(Date.now() + 9 * 3600e3);
@@ -1752,13 +1748,12 @@ function home() {
   const s = load(), k = todayKey(), done = s.days[k], hdone = s.hdays[k];
   // 最後の1問を解いて結果を見る前に閉じた回は、開き直したら結果へ進める（記録をつける）
   for (const m of Object.keys(s.runs)) { const r = s.runs[m]; if (m !== "p" && m !== "e" && r && doneOf(r)) { MODE = m; return finish(); } }
-  const late = lateDays(s, k), ag = achGot(s).length, fs = fsGet(), tip = tipOf(k), nk = Object.keys(s.dex).filter((x) => Object.prototype.hasOwnProperty.call(G.BY, x) && s.dex[x] > 0).length; // constructor などを種類に数えない
+  const late = lateDays(s, k), ag = achGot(s).length, tip = tipOf(k), nk = Object.keys(s.dex).filter((x) => Object.prototype.hasOwnProperty.call(G.BY, x) && s.dex[x] > 0).length; // constructor などを種類に数えない
   const rd = s.runs.d && s.runs.d.date === k ? s.runs.d : null, rh = s.runs.h && s.runs.h.date === k ? s.runs.h : null, re = s.runs.e || null;
   const st = streak(s.days), rv = Depth.count();
   app.innerHTML = `
     <h1 class="title">抜け道<span>ふさぎ</span></h1>
     <p class="lead" data-a11y-say>ロボは点のためなら抜け道を探す。<br>抜け道が出ない命令を選ぶ1日5問。</p>
-    <div class="fsrow" role="group" aria-label="文字の大きさ">文字<button data-fs="1" aria-pressed="${fs === 1}" aria-label="文字 ふつう">あ</button><button data-fs="2" aria-pressed="${fs === 2}" aria-label="文字 大きい" style="font-size:1.15em">あ</button><button data-fs="3" aria-pressed="${fs === 3}" aria-label="文字 とても大きい" style="font-size:1.3em">あ</button></div>
     <div class="tip" id="tip"><b>今日のきほん：${tip[0]}</b><br>${tip[1]}</div>
     ${done ? `<div class="share">今日の結果　${done.m.map(sq).join("")}</div>` : ""}
     <button class="main" id="go-d">${done ? "今日の結果を見る" : rd ? `続きから（${rd.res.length + 1}問目）` : `今日の5問 <small>第${dayNo(k)}回</small>`}</button>
@@ -1769,7 +1764,6 @@ function home() {
     <div class="row"><button class="sub" id="go-cal" aria-label="カレンダー${late.length ? `（あとから遊べる日 ${late.length}）` : ""}">カレンダー${late.length ? ` <span class="badge">▶${late.length}</span>` : ""}</button><button class="sub" id="go-ach">実績 ${ag}/${ACH.length}</button></div>
     <div class="stats"><div><b>${playedDays(s)}</b><small>遊んだ日</small></div><div><b>${solvedAll(s)}</b><small>正解した問題</small></div><div><b>${st >= 1 ? st : "—"}</b><small>${st >= 1 ? "続けて" : "続けた日"}</small></div></div>
     ${footer()}`;
-  document.querySelectorAll(".fsrow button").forEach((b) => (b.onclick = () => { fsSet(+b.dataset.fs); home(); }));
   $("go-d").onclick = () => (k !== todayKey() ? home() : done ? result("d", k) : startRun("d")); // 画面を開いたまま0時を過ぎたら、今日の状態に描き直す
   $("go-h").onclick = () => (k !== todayKey() ? home() : hdone ? result("h", k) : startRun("h"));
   $("go-e").onclick = () => startRun("e");
