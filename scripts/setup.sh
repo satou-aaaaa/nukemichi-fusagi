@@ -4,7 +4,7 @@
 # Claude Code のクラウドセッションでは .claude/settings.json の SessionStart フックが自動で呼ぶ。
 # CI の Setup check（共通部品）が、まっさらな環境でこれが通るかを確かめる。
 # ひな形: satou-aaaaa/shared-workflows の template/scripts/setup.sh。ゲームはそのまま写せば動く（npm_dir と next だけ、ちがえば書き換える）。
-# ひな形の版: 14（上げたら写しの版も上げる。scripts/drift-check.mjs が古い写しを週次まとめに出す）
+# ひな形の版: 15（上げたら写しの版も上げる。scripts/drift-check.mjs が古い写しを週次まとめに出す）
 #   2: 依存は毎回 npm ci・ブラウザが無ければ止める・このシェルで要る操作（nvm use・export）を最後に出す（shared-workflows incidents/2026-11-03-setup-false-ready.md）
 #   3: nvm.sh を --no-use で読む（.nvmrc の版が入っていないと、読んだだけで何も言わずに止まっていた。incidents/2026-11-04-setup-nvm-silent-stop.md）
 #   4: ブラウザの場所はファイルかも見る（-x だけだとフォルダでも通った。2026-11-05 CodeRabbit が bunshi-tsukuri #1 で指摘）
@@ -24,6 +24,7 @@
 #      古いロックは自分だけの名前へ移してから消す（2つ同時に外して新しいロックを消さない）・名札の無い1分より古いロックも外す・ほかの人の動いているプロセスのロックは外さない（各ゲームの PR の CodeRabbit、2026-11-07）
 #  13: 古いロックは移さず、外す人の札（.setup-lock.reclaim.<inode>。時間でなく持ち主が動いているかで見る）を取った1人が見直してから消す（移したあいだに別の setup.sh がロックを取り、npm ci が2つ走ることがあった。2026-11-17 hatsuden-kurabe #1・nenkin-shikumi #1 の CodeRabbit）
 #  14: flock が使える所（Linux・クラウドセッション・CI）では、ロックの前に .git の中のファイルを flock で取って順番に並ぶ（mkdir のロックだけでは、2つ同時のときに両方が取れて npm ci が重なることが3回あった。incidents/2026-11-11-setup-lock-flake.md）
+#  15: alive() が set -o pipefail のもとで「権限が無い」（ほかの人のプロセス）を動いているとみなすように直した（`kill | grep` は kill の失敗が勝ち、動いているロックを外していた。2026-12-18 kenpo-shikumi #1・gairai-miwake #1 の CodeRabbit。#329・#345）
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -81,7 +82,8 @@ me="$(hostname 2>/dev/null || echo local) $$"
 # 持ち主（同じ機械で、もう動いていない）が強制終了で残したロックだけを外す。別の機械のロックは外さない（版11の CodeRabbit）。
 # 名札の無いロック（作った直後に止まった）は、1分より古ければ外す（版12）
 # 動いているか。ほかの人のプロセスは kill -0 が「権限が無い」で失敗するので、それも動いているとみなす（版12、setsuden-kotsu #7 の CodeRabbit）
-alive() { kill -0 "$1" 2>/dev/null && return 0; kill -0 "$1" 2>&1 | grep -qi 'not permitted'; }
+# set -o pipefail のもとでは、`kill … | grep` と書くと kill の失敗が勝って必ず「止まった」になる。いったん変数に受けて見る（版15、kenpo-shikumi #1・gairai-miwake #1 の CodeRabbit）
+alive() { local e; e=$(kill -0 "$1" 2>&1) && return 0; grep -qi 'not permitted' <<<"$e"; }
 stale() {
   local o
   if ! o=$(cat "$lock/owner" 2>/dev/null); then [ -d "$lock" ] && [ -n "$(find "$lock" -maxdepth 0 -mmin +1 2>/dev/null)" ] && echo "（名札なし）"; return; fi
