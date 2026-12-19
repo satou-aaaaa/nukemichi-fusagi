@@ -6,7 +6,7 @@
 //   trickle: 本文が少しずつ（1秒ごとに）届くあいだは待ち、ネットの返事を返す（合計の時間で切らない。chikei-ate #2・pikuto-yomi #1）
 //   long:    保存したものが無く、本文が3秒ごとに届いて合わせて75秒かかっても、打ち切らずにネットの返事を返す（#252 の CodeRabbit）
 //   nocache: 保存したものも無く通信も止まり、控えの検索まで止まっても、60秒で Response.error() を返す（sekai-jikoku #1・meirei-narabe #1）
-//   longKept・nocacheKept: waitUntil は保存し直しが終わるまで続き（75秒でも）、何も届かなければ60秒で終わる（#252 の CodeRabbit）
+//   longKept・nocacheKept: waitUntil は保存し直し（put は10ms かかる作り物。呼んだだけで終わる作りを見逃さない。kansen-yobo #1・life-mikata #1 の CodeRabbit）が終わるまで続き（75秒でも）、何も届かなければ60秒で終わる（#252 の CodeRabbit）
 //   redirect・empty: リダイレクト（status 0）と 204 は、作り直さずそのまま返す（版11の CodeRabbit）
 //   down503・downErr: 503 や通信の失敗のあと控えの検索が止まっても、60秒で Response.error() を返す（版11の CodeRabbit）
 import vm from "node:vm";
@@ -22,7 +22,7 @@ export async function checkSwStall(code) {
   const match = async () => (store === "hit" ? cached.clone() : new Promise(() => {}));
   const ctx = {
     self: { addEventListener: (t, f) => (listeners[t] = f), location: { origin: "https://x.test", href: "https://x.test/sw.js", toString: () => "https://x.test/sw.js" }, skipWaiting() {}, clients: { claim() {} } },
-    caches: { match, open: async () => ({ match, put: async () => { put = true; }, keys: async () => [], addAll: async () => {} }), keys: async () => [], delete: async () => true },
+    caches: { match, open: async () => ({ match, put: async () => { put = "saving"; await new Promise((r) => setTimeout(r, 1000 / S)); put = true; }, keys: async () => [], addAll: async () => {} }), keys: async () => [], delete: async () => true },
     fetch: async () => {
       if (mode === "redirect") return { type: "opaqueredirect", status: 0, ok: false, body: null, headers: new Headers() };
       if (mode === "empty") return new Response(null, { status: 204 });

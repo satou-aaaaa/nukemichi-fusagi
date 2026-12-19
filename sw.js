@@ -3,11 +3,14 @@
 // 記録（localStorage）には触らない。外へ何も送らない（よそのサイト＝文字の取り寄せは扱わない）。
 // ひな形: satou-aaaaa/shared-workflows の template/sw.js。ゲームで直すのは game:begin〜game:end の間だけ。
 //   ほかを直すときはひな形を直し、node scripts/sync-template.mjs <ゲームのフォルダ> で写す（間は残る）。
-// ひな形の版: 1（上げたら写しの版も上げる。scripts/drift-check.mjs が古い写し・ひな形とちがう写しを週次まとめに出す）
+// ひな形の版: 2（上げたら写しの版も上げる。scripts/drift-check.mjs が古い写し・ひな形とちがう写しを週次まとめに出す）
 //   1: 28本が写し合いで28通りになっていたのを1つにした（2026-11-07 shared-workflows #219）。本文の止まりを進み具合で見る・
 //      控えも通信も止まったら60秒でタイマーから直接 Response.error() を返す・? 付きの URL を同じ1つに保存する・
 //      保存したものは自分の版（cacheName）からだけ探す・入れるときは HTTP の保存を通さない（cache: "reload"）・
 //      長い受信でも保存し直しが終わるまで waitUntil で待つ
+//   2: 「追加で保存するファイル」の枠 EXTRA を足した（国旗193枚のように多くて、1つ取れなくても入れたいもの。SHELL は addAll なので1つでも失敗すると全部失敗する）。
+//      EXTRA は1つずつ・15秒で打ち切って入れ、取れなくても続ける・activate の掃除で消さない（2026-12-18 shared-workflows #278、kokki-shuto）。
+//      枠に EXTRA が無い版1の写しでも動く（無ければ空とみなす）。ゲームで直すのは game:begin〜game:end の間だけ（EXTRA もここ）
 // game:begin
 const CACHE = "nmf-v1"; // 名前は「<ゲームの短い名前>-v<版>」。中身を大きく変えたら版を上げる
 const SHELL = ["./", "./index.html", "./data.js", "./transfer.js", "./transfer-qr.js", "./depth.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"]; // 画面のファイルを足したらここにも足す
@@ -16,13 +19,18 @@ const SHELL = ["./", "./index.html", "./data.js", "./transfer.js", "./transfer-q
 // 同じゲームの古い版（<名前>-v<数字>）だけを消す。同じサイトのほかのゲーム（kotowaza- と kotowaza-bamen- など）の保存には触らない
 const PREFIX = CACHE.replace(/v\d+$/, "");
 const base = self.location.href || self.location.origin + "/";
-const KEEP = new Set(SHELL.map((u) => new URL(u, base).pathname)); // 保存し直すのは画面のファイルだけ
+const EXTRAS = typeof EXTRA === "undefined" ? [] : EXTRA; // 枠に EXTRA が無い古い写しは空
+const EXTRA_MS = 15000; // 追加のファイルは1つにつきこれだけで打ち切る（取れない1つに install を止められない）
+const KEEP = new Set(SHELL.concat(EXTRAS).map((u) => new URL(u, base).pathname)); // 保存し直すのは画面のファイル（と追加のファイル）だけ
 const INDEX = new URL("./index.html", base).pathname;
 const IDLE = 4000; // 本文がこれだけ止まったら保存したものに切り替える（少しずつでも届いていれば待つ）
 const LIMIT = 60000; // 保存したものも無く、これだけ何も届かなければ Response.error() を返す（少しずつでも届いていれば待つ）
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))
+    // 追加のファイルは1つずつ・時間を決めて入れる。取れなくても（遅くても）飛ばして、SHELL の install は成功させる
+    .then(() => Promise.all(EXTRAS.map((u) => Promise.race([c.add(new Request(u, { cache: "reload" })), new Promise((r) => setTimeout(r, EXTRA_MS))]).catch(() => {})))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {

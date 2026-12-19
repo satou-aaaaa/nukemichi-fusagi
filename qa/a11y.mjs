@@ -187,13 +187,27 @@ for (const [label, settings] of [["ふつう", null], ["設定を全部入れた
 }
 
 // 4. 字間・行間を広げる（WCAG 1.4.12 の値）＋読みやすい文字。幅320px
-const SPACING = "*{line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important}p{margin-bottom:2em!important}";
+// 検査用の字間は、見やすさの設定（a11y.html の html.a11y-read :is(p,li,…,[data-a11y-say]) の !important）より強くする。
+// 弱いと設定のほうが勝ち、実際は 0.04em のまま「はみ出さない」と判定してしまう（2026-11-14 nanban-soudan #1 などの CodeRabbit。scripts/check-a11y-spacing.mjs が確かめる）
+const SPACING = "html:not(#a11y-sp1):not(#a11y-sp2) *{line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important}html:not(#a11y-sp1):not(#a11y-sp2) p{margin-bottom:2em!important}";
 for (const sc of screens) {
   const { ctx, page } = await openPage({ width: 320, settings: { read: true } });
   try {
     await go(page, sc);
     await page.addStyleTag({ content: SPACING });
     await page.waitForTimeout(300);
+    // 検査用の字間が実際に効いているか（本文・問題文の実効値が 0.12em 以上）。効いていないと「はみ出さない」の判定が意味を持たない
+    const eff = await page.evaluate(() => {
+      const bad = [];
+      for (const el of document.querySelectorAll("p,li,[data-a11y-say]")) {
+        if (el.closest("svg,canvas,[aria-hidden=true],[hidden]") || !el.textContent.trim()) continue;
+        const cs = getComputedStyle(el);
+        const em = parseFloat(cs.letterSpacing) / parseFloat(cs.fontSize);
+        if (!(em >= 0.119)) bad.push(`${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""} ${Number.isFinite(em) ? em.toFixed(2) : cs.letterSpacing}em`);
+      }
+      return bad;
+    });
+    check(`検査用の字間 0.12em が本文・問題文に実際に効いている：${sc.name}`, eff.length === 0, eff.slice(0, 5).join(" / "));
     const r = await page.evaluate(() => {
       const wide = document.documentElement.scrollWidth > document.documentElement.clientWidth + 1;
       const cut = [];

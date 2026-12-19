@@ -196,7 +196,7 @@ html.a11y-cvd .ch.ng{border-width:3px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 :is(.icon,button,a):focus-visible{outline:3px solid var(--shu)!important;outline-offset:2px}
 </style>
-<!-- a11y:begin 見やすさの設定 v11（shared-workflows template/a11y/a11y.html の写し。ここでは直さず、ひな形を直して全部のゲームへ写す。drift-check と qa/a11y.mjs が同じ中身か見る） -->
+<!-- a11y:begin 見やすさの設定 v12（shared-workflows template/a11y/a11y.html の写し。ここでは直さず、ひな形を直して全部のゲームへ写す。drift-check と qa/a11y.mjs が同じ中身か見る） -->
 <style id="a11y-css">
 /* だれでも：キーボードで選んだ所に太い枠（WCAG 2.4.7・2.4.13） */
 :is(button,a,input,select,textarea,summary,[tabindex]):focus-visible{outline:3px solid #1a5fd0!important;outline-offset:2px!important;box-shadow:0 0 0 5px #fff!important}
@@ -250,7 +250,7 @@ html.a11y-dark .a11y-dlg button.a11y-ok,html.a11y-dark .a11y-dlg .a11y-opts labe
 html.a11y-dark :is(button,a,input,select,textarea,summary,[tabindex]):focus-visible{outline-color:#8ab4ff!important;box-shadow:0 0 0 5px #000!important}
 </style>
 <script id="a11y-script">
-/* 見やすさの設定（色覚・ディスレクシア・弱視・動きに弱い人のため）。外へは何も送らない。
+/* 見やすさの設定（色覚・ディスレクシア・弱視・動きに弱い人のため）。記録・操作は外へ送らない（「読みやすい文字」をオンにしたときだけ、CSP が許していれば Google Fonts の字体を読み込む。それ以外は通信しない）。
    設定は localStorage の a11y-v1 に置く。同じサイト（satou-aaaaa.github.io）のゲームは同じ設定を使う。
    ゲームの側でできること：
    - 設定を開くボタンに data-a11y-open を付ける（画面に見えている入口が無いあいだだけ、左下に「Aa」のボタンを出す）
@@ -558,13 +558,18 @@ html.a11y-dark :is(button,a,input,select,textarea,summary,[tabindex]):focus-visi
     document.addEventListener("click", (e) => { const t = e.target.closest && e.target.closest("[data-a11y-open]"); if (t) { e.preventDefault(); open(); } });
     apply();
   };
-  const open = () => {
-    if (!dlg) build();
-    lastFocus = document.activeElement;
+  // 画面のチェックを今の設定に合わせる（開くとき・別のタブで設定が変わったとき）
+  const syncDlg = () => {
+    if (!dlg) return;
     for (const c of dlg.querySelectorAll("input[data-k]")) c.checked = on(c.dataset.k);
     for (const c of dlg.querySelectorAll("input[data-c]")) c.checked = +c.value === get(c.dataset.c);
     for (const [k, , , , , show] of CHOICES) dlg.querySelector(`fieldset[data-c="${k}"]`).hidden = !!show && !show();
     dlg.querySelector("#a11y-novoice").hidden = !(on("say") && !voice());
+  };
+  const open = () => {
+    if (!dlg) build();
+    lastFocus = document.activeElement;
+    syncDlg();
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
   };
   // 声の一覧はあとから届くことがある。届いたら「声がありません」を出し直す
@@ -585,7 +590,7 @@ html.a11y-dark :is(button,a,input,select,textarea,summary,[tabindex]):focus-visi
   } catch { /* matchMedia の無い端末 */ }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { build(); applyTheme(); }); else build();
   // 別のタブ・別のゲームで設定を変えたら、こちらにも効かせる
-  addEventListener("storage", (e) => { if (e.key === KEY) { S = { ...load(), ...unsaved }; apply(); } });
+  addEventListener("storage", (e) => { if (e.key === KEY) { S = { ...load(), ...unsaved }; apply(); syncDlg(); } });
   window.A11y = { on, get, set, fs, fsFrom, open, say, stop, dark };
 })();
 </script>
@@ -595,7 +600,7 @@ html.a11y-dark :is(button,a,input,select,textarea,summary,[tabindex]):focus-visi
 // ゲームの共通部品 game-core。ひな形: satou-aaaaa/shared-workflows の template/core/core.js。
 // ゲームでは直さない。index.html の core:begin〜core:end の印のあいだに node scripts/sync-template.mjs <ゲームのフォルダ> で写す
 // （ファイルを足さないので sw.js の SHELL は変えない）。ゲームからは window.Core で使う。
-// 共通部品の版: 11
+// 共通部品の版: 12
 //   1: 2026-11-21 ゲームごとに手で写していた小さな関数を1か所に集めた。40本で同じ役目の関数が何通りにも分かれ
 //      （お知らせの帯 11通り・振動 10通り・文字を安全にする esc 4通り・数の読み込み num 2通り）、
 //      「動きを減らす」でも振動する・お知らせが読み上げられない・num の直し（#410）が22本に届かない・esc が " を変えない、が起きていた
@@ -633,6 +638,8 @@ html.a11y-dark :is(button,a,input,select,textarea,summary,[tabindex]):focus-visi
 //  11: 2026-11-30 Ko-fi のボタンの字の後ろに色を敷くのをやめた（枠とカップだけ）。リンクの色が 4.5:1 すれすれのゲーム4本で
 //      コントラストが足りず、写しの QA が落ちた。写す部品のコメントからゲームの名前を外した（写し元の名前が残らない検査にかかった）
 //      （incidents/2026-11-30-template-sync-red.md）
+//  12: 2026-12-18 画面（#dex など）をブラウザの「進む」で開き直したあとも、画面の「もどる」ボタンは history.back で戻る（置き換えて同じホームを重ねていた。
+//      Core.screens の onPop で、# が画面の名前なら pushed を立てる。新作の PR の CodeRabbit。shared-workflows #549）
 // 決まり: 外へ通信しない。ゲームの関数の名前（toast・buzz など）は上書きしない（Core.toast などで呼ぶ）。
 (function () {
   "use strict";
@@ -929,7 +936,8 @@ html.a11y-dark :is(button,a,input,select,textarea,summary,[tabindex]):focus-visi
       if (foreign()) return;
       const h = hashName();
       const own = !!h && views.has(h);
-      if (!own) pushed = false;
+      // 「進む」で画面へ入ったときも、ホームの次の履歴に入っているので、画面から戻るときは history.back にする（置き換えて同じホームを重ねない）
+      pushed = own;
       // CodeQL js/unvalidated-dynamic-method-call：# から選んだものは has で確かめ、関数かどうかも見てから呼ぶ
       const fn = own ? views.get(h) : homeFn;
       quiet = true;
@@ -1254,7 +1262,7 @@ html.a11y-dark :is(button,a,input,select,textarea,summary,[tabindex]):focus-visi
     try { window.open(u, "_blank", "noopener"); } catch (err) { /* 開けない */ }
   }, true);
 
-  window.Core = { v: 11, calm, esc, num, jstNow, today, addDays, prevDay, nextDay, md, dayNo, ymOf, ymAdd, untilNext, streak, say, toast, buzz, saveWarn, coach, feedbackUrl, feedbackInfo, bindFeedback, screens, help: helpOpen, errBar, kofi, KOFI, share };
+  window.Core = { v: 12, calm, esc, num, jstNow, today, addDays, prevDay, nextDay, md, dayNo, ymOf, ymAdd, untilNext, streak, say, toast, buzz, saveWarn, coach, feedbackUrl, feedbackInfo, bindFeedback, screens, help: helpOpen, errBar, kofi, KOFI, share };
 })();
 </script>
 <!-- core:end -->

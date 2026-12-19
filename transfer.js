@@ -1,5 +1,5 @@
 // 引き継ぎコード（transfer.js）：このゲームの記録を「コード」と「QR」にして、別の端末へ移す。サーバーは使わない。
-// 引き継ぎの版: 15
+// 引き継ぎの版: 16
 // 正：satou-aaaaa/shared-workflows の template/transfer.js（各ゲームはこれをそのまま写す。直すときはひな形を直して配り、版を上げる）
 // 使い方（index.html の <head> の中、ゲームの script より前に、defer を付けずに置く）:
 //   <script src="transfer.js" data-game="kippu-10" data-keys="kippu-v1"></script>
@@ -50,6 +50,9 @@
 //     新しい番号と古い記録を持つので、終わったあとの番号で古いタブとして扱う（前は古い記録で取り込んだ記録を上書きできた）・
 //     止まったあとに遊んだ記録など、戻す先とちがういまの記録を控えにするときは、戻す前に別のキー（hk-next:<ゲーム>）に書く。
 //     書けなければ戻さない（控えを書けず元にも戻せないと、いまの記録がメモリにしか無く消えていた）。readBackup はこれも控えとして出す。
+//   - 版16（2026-12-18 kuji-kaigi #1・iken-map #1 ほかの CodeRabbit。shared-workflows #721・#549・#388）: 別の画面で入れ替わった（古い）タブがゲームの保存を断るとき、
+//     成功として返さず例外で返す（前は黙って捨て、ゲームは保存できたと思って手元の記録 mem を消した）。QR の白い余白を2→4モジュールにする（QR の仕様）。
+//     記録の形式（localStorage のキー・値）は変えていない。QR の部品（transfer-qr.js）に MIT の許諾文の全文を入れた。
 (function () {
   "use strict";
   var VERSION = 4; // コードの形の版（形を変えたときだけ上げる。上の「引き継ぎの版」とは別）
@@ -108,7 +111,10 @@
         if (isLocal(this) && ours(String(k)) && syncNo() !== mySync) {
           staleTab();
           reloadIfSafe();
-          return;
+          // 成功として返すと、ゲームは保存できたと思って手元の記録（mem）を消す。書けなかったことを例外で返す（版16）
+          var refused = new Error("transfer.js: 別の画面で記録が入れ替わったので保存しませんでした（読み直してください）");
+          refused.name = "QuotaExceededError";
+          throw refused;
         }
         try { orig.call(this, k, v); } catch (e) {
           if (isLocal(this) && ours(String(k))) unsaved[String(k)] = 1;
@@ -611,7 +617,7 @@
     var q = window.HKQR(0, "L");
     q.addData(text, "Byte");
     q.make();
-    var n = q.getModuleCount(), m = 2, s = n + m * 2, d = "";
+    var n = q.getModuleCount(), m = 4, s = n + m * 2, d = "";
     for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (q.isDark(r, c)) d += "M" + (c + m) + "," + (r + m) + "h1v1h-1z";
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + s + " " + s + '" shape-rendering="crispEdges" role="img" aria-label="引き継ぎの QR コード"><rect width="100%" height="100%" fill="#fff"/><path d="' + d + '" fill="#000"/></svg>';
   }
