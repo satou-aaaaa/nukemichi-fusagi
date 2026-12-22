@@ -113,6 +113,22 @@ function bruteForce(scId, pi, cid) {
   check("過去の日（2026-11-27・11-28・2027-01-01）の5問と上級3問が作ったときのまま（場面・命令を足す・並べ替える・消すと変わる）", snap === PINS, snap);
 }
 
+{
+  // 上級は前の日の上級に出た種類をなるべく避ける（2027-01-02 以降）。それより前の日は今までどおり（過去の問題を変えない）
+  const OLD = {"2026-11-27":["garden2|2026-11-27:h0","room2|2026-11-27:h1","carry2|2026-11-27:h2"],"2026-12-10":["room2|2026-12-10:h0","carry2|2026-12-10:h1","garden2|2026-12-10:h2"],"2026-12-23":["carry2|2026-12-23:h0","garden2|2026-12-23:h1","room2|2026-12-23:h2"]};
+  const oldOk = Object.entries(OLD).every(([d, l]) => JSON.stringify(G.hardTags(d)) === JSON.stringify(l));
+  check("上級：2027-01-02 より前の日は今までと同じ（過去の日の上級を変えない）", oldOk);
+  const kd = (t) => t.split("|")[0].replace(/2$/, ""), bad = []; let tot = 0, rep = 0;
+  for (let i = 0; i < 365 * 3; i++) {
+    const d = new Date(Date.parse("2027-01-02") + i * 864e5).toISOString().slice(0, 10), p = new Date(Date.parse(d) - 864e5).toISOString().slice(0, 10);
+    const hk = G.hardTags(d).map(kd), pk = new Set(G.hardTags(p).map(kd)), dh = "";
+    const cand = G.SCENES.map((s) => s.id).filter((x) => x !== dh), fresh = cand.filter((x) => !pk.has(x)).length, r = hk.filter((k) => pk.has(k)).length;
+    tot += 3; rep += r;
+    if (r !== Math.max(0, 3 - fresh)) bad.push(d + " 前の日と同じ " + r + "（避けられる種類 " + fresh + "）");
+  }
+  check("上級：前の日の上級に出ていない種類があるかぎり、それを先に選ぶ（3年分）", bad.length === 0, bad.slice(0, 3).join(",") + " 同じ割合 " + Math.round((rep / tot) * 100) + "%");
+  { let far = true; try { far = G.hardTags("2100-01-01").length === 3 && G.hardTags("2045-12-31").length === 3; } catch { far = false; } check("上級：遠い日（2045・2100年）でも作れる（前の日へたどる所で呼び出しが深くなりすぎない）", far); }
+}
 // ---- 2. ファイルの中身 ----
 const html = readFileSync(path.join(root, "index.html"), "utf8"), gen = readFileSync(path.join(root, "data.js"), "utf8"), readme = readFileSync(path.join(root, "README.md"), "utf8");
 // ひな形の写し（<!-- 名前:begin〜end -->）はゲームの言葉ではないので外し、Core.kofi・Core.KOFI は写す前の形にもどして見る（shared-workflows の sync-template が足した）
