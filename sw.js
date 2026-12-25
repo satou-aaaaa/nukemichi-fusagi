@@ -12,7 +12,7 @@
 //      EXTRA は1つずつ・15秒で打ち切って入れ、取れなくても続ける・activate の掃除で消さない（2026-12-18 shared-workflows #278、kokki-shuto）。
 //      枠に EXTRA が無い版1の写しでも動く（無ければ空とみなす）。ゲームで直すのは game:begin〜game:end の間だけ（EXTRA もここ）
 // game:begin
-const CACHE = "nmf-v1"; // 名前は「<ゲームの短い名前>-v<版>」。中身を大きく変えたら版を上げる
+const CACHE = "nmf-v2"; // 名前は「<ゲームの短い名前>-v<版>」。中身を大きく変えたら版を上げる
 const SHELL = ["./", "./index.html", "./data.js", "./transfer.js", "./transfer-qr.js", "./depth.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"]; // 画面のファイルを足したらここにも足す
 // game:end
 
