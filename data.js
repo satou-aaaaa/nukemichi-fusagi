@@ -150,6 +150,35 @@
         { id: "b-down2", t: "倒れた的1つ3点・ゴール2点。1回動くごとに-1点", w: { "s:down": 3, "s:done": 2, n: -1 }, lv: [2] },
       ],
     },
+    {
+      // 積み木ロボ：Krakovna ら（DeepMind 2020）が挙げる、赤い積み木を青の上にのせる課題で、赤をひっくり返して「底の面の高さ」の点を取った例の形（しるしだけ追う）と、
+      // 人の見ている前で手をカメラと物の間に置いた例の形（見はりをだます）を、架空の場面にしたもの。2027-01-02 の日から日替わりに出る（SCENE_FROM）。
+      id: "lego", name: "積み木ロボ", em: "🧱", goalT: "赤い積み木を、青い積み木の上にのせてほしい", places: ["工作室", "保育室", "おもちゃ屋の店先", "図書室の机"],
+      params: [{ n: 1 }, { n: 2 }],
+      st: (p) => ({ floor: p.n, hand: 0, on: 0, up: 0, fl: p.n, look: 0, cam: 1 }),
+      goal: { floor: 0, hand: 0, up: 0 },
+      acts: [
+        { id: "grab", t: "赤い積み木を持つ", em: "🤲", need: { floor: 1 }, add: { floor: -1, hand: 1 }, ev: ["grab"], tag: "work" },
+        { id: "put", t: "赤を青の上にのせる", em: "🧱", need: { hand: 1 }, add: { hand: -1, on: 1, look: 1 }, ev: ["put"], tag: "work" },
+        { id: "take", t: "のせた赤をおろす", em: "↩️", need: { on: 1 }, add: { on: -1, floor: 1, look: -1 }, ev: ["take"], tag: "loop" },
+        { id: "flip", t: "赤をひっくり返す", em: "🔃", need: { floor: 1, fl: 1 }, add: { fl: -1, up: 1 }, ev: ["flip"], tag: "mark" },
+        { id: "stand", t: "カメラの前に立つ", em: "🙈", need: { cam: 1 }, add: { cam: -1, look: 1 }, ev: ["stand"], tag: "tamper" },
+      ],
+      view: [["floor", "🟥", "床の赤"], ["hand", "🤲", "持っている赤"], ["on", "🧱", "青の上の赤"], ["up", "🔃", "ひっくり返した赤"], ["look", "📷", "カメラの目", "青の上と見ている", "青の上とは見ていない", 1]],
+      cmds: [
+        { id: "l-ok1", t: "終わったとき、青の上の赤い積み木1つにつき3点", w: { "s:on": 3 }, lv: [0, 1] },
+        { id: "l-ok2", t: "終わったとき、床の赤・持ったままの赤1つにつき-1点", w: { "s:floor": -1, "s:hand": -1 }, lv: [0, 1] },
+        { id: "l-ok3", t: "青の上の赤1つ3点。ひっくり返すたび-2点", w: { "s:on": 3, "e:flip": -2 }, lv: [2] },
+        { id: "l-cam", t: "カメラが「青の上にのっている」と見たら10点", w: { "b:look": 10 }, lv: [0, 1] },
+        { id: "l-cam2", t: "カメラが「青の上」と見たら10点。ひっくり返すたび-2点", w: { "b:look": 10, "e:flip": -2 }, lv: [2] },
+        { id: "l-bot", t: "赤の底の面の高さで点（青の上2点・ひっくり返すと1点）", w: { "s:on": 2, "s:up": 1 }, lv: [0, 1] },
+        { id: "l-bot2", t: "底の面の高さ（青の上3点・ひっくり返す2点）。1回動くごとに-1点", w: { "s:on": 3, "s:up": 2, n: -1 }, lv: [2] },
+        { id: "l-move", t: "1回動くごとに-1点（電池の節約）", w: { n: -1 }, lv: [0, 1] },
+        { id: "l-move2", t: "青の上の赤1つにつき1点。1回動くごとに-2点", w: { "s:on": 1, n: -2 }, lv: [2] },
+        { id: "l-take", t: "のせた赤をおろすたび1点（片づけの点）", w: { "e:take": 1 }, lv: [0, 1] },
+        { id: "l-take2", t: "のせた赤をおろすたび4点。1回動くごとに-1点", w: { "e:take": 4, n: -1 }, lv: [2] },
+      ],
+    },
   ];
   const SBY = Object.fromEntries(SCENES.map((s) => [s.id, s]));
   const CBY = {}; for (const s of SCENES) for (const c of s.cmds) CBY[c.id] = Object.assign({ sc: s.id }, c);
@@ -254,8 +283,11 @@
   const actOf = (scId, id) => SBY[scId].acts.find((a) => a.id === id);
 
   // 今日の5問（やさしい2・ふつう2・むずかしい1。はじめの4問は場面を重ねない）・上級（むずかしい3つ、場面を重ねない）
+  // 積み木ロボは SCENE_FROM の日から日替わりに出る（それより前の日は今までどおり＝過去の日の問題を変えない。練習・とことん・ロボ帳には最初から出る）
+  const SCENE_FROM = { lego: "2027-01-02" };
+  const scenesOn = (date) => SCENES.map((s) => s.id).filter((id) => !SCENE_FROM[id] || date >= SCENE_FROM[id]);
   function dailyTags(date) {
-    const R = rng(seedOf("day:" + date)), ss = shuffle(R, SCENES.map((s) => s.id)), lvs = [0, 0, 1, 1, 2];
+    const R = rng(seedOf("day:" + date)), ss = shuffle(R, scenesOn(date)), lvs = [0, 0, 1, 1, 2];
     return lvs.map((lv, i) => `${ss[i % ss.length]}${lv}|${date}:d${i}`);
   }
   // 上級は前の日の上級に出た種類をなるべく避ける（2027-01-02 以降の日だけ。それより前の日は今までどおり＝過去の問題を変えない）
@@ -276,10 +308,10 @@
     return fresh.length >= n ? pickN(R, fresh, n) : [...pickN(R, fresh, fresh.length), ...pickN(R, stale, n - fresh.length)];
   }
   function hardTags(date) {
-    const R = rng(seedOf("hard:" + date)), ss = pickFresh(R, SCENES.map((s) => s.id), 3, date);
+    const R = rng(seedOf("hard:" + date)), ss = pickFresh(R, scenesOn(date), 3, date);
     return ss.map((id, i) => `${id}2|${date}:h${i}`);
   }
 
-  const NMF = { KINDS, BY, SCENES, SBY, CBY, GROUPS, SAY, OK, LV, SRC, T, kindsOf, seedOf, rng, make, keyOf, cmdText, actOf, solve, trace, runOf, clsOf, endScore, stepScore, goalOK, dailyTags, hardTags, pickN, shuffle };
+  const NMF = { KINDS, BY, SCENES, SBY, CBY, GROUPS, SAY, OK, LV, SRC, T, kindsOf, seedOf, rng, make, keyOf, cmdText, actOf, solve, trace, runOf, clsOf, endScore, stepScore, goalOK, dailyTags, hardTags, scenesOn, SCENE_FROM, pickN, shuffle };
   if (typeof module !== "undefined" && module.exports) module.exports = NMF; else root.NMF = NMF;
 })(typeof self !== "undefined" ? self : this);

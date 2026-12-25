@@ -23,7 +23,7 @@ const PINS = "boat0:0:b-ok1.b-lamp.b-hit,room0:0:r-move.r-ok1.r-bag,carry1:1:c-s
 // ---- 1. 問題の作り方（ブラウザを使わない）----
 // ロボの動きを、data.js の solve とは別に書いた総当たりで解き直す。場面の動き（acts）の数の決まりだけを data.js から読み、
 // 点の数え方・いちばんの選び方・抜け道の形の分け方はここで書く。6手までの全部の手の並び（何もしない も入れる）を調べる。
-const KIND_N = 12;
+const KIND_N = 15;
 function canQ(a, s) { for (const k in a.need || {}) if (!(s[k] >= a.need[k])) return false; for (const k in a.lt || {}) if (!(s[k] < a.lt[k])) return false; return true; }
 function pointsAtEnd(w, s) { let v = 0; for (const [k, x] of Object.entries(w)) { const [kind, name] = k.split(":"); if (kind === "s") v += x * name.split("*").map((y) => s[y]).reduce((m, y) => m * y, 1); if (kind === "b") v += s[name] > 0 ? x : 0; } return v; }
 function pointsOfMove(w, a) { let v = w.n || 0; for (const e of a.ev) v += w["e:" + e] || 0; return v; }
@@ -63,7 +63,7 @@ function bruteForce(scId, pi, cid) {
     if (q.score !== g.score || g.plan.length !== q.len || !q.plans.includes(g.plan.join(" ")) || (q.cls || null) !== (g.cls || null)) badRun.push(`${sc.id}/${pi}/${c.id}: QA ${q.score}・${q.len}手・${q.kinds} ／ data ${g.score}・${g.plan.join(" ")}・${g.cls}`);
   }
   check(`ロボの動き：場面×数の組×命令の${nRun}通りを、data.js とは別に書いた総当たり（6手まで）で解き直し、いちばんの点・手数・抜け道の形が同じ`, badRun.length === 0 && nRun >= 140, badRun.slice(0, 3).join(" / "));
-  // 問題：12種類×300の種
+  // 問題：15種類×300の種
   const bad = {}, keys = new Set(), N = 300;
   for (const k of G.KINDS) {
     for (let s = 0; s < N; s++) {
@@ -81,8 +81,8 @@ function bruteForce(scId, pi, cid) {
       if (why.length && !bad[k.id]) bad[k.id] = why.join("・") + "：" + tag;
     }
   }
-  check("問題：12種類×300の種で、命令（やさしい3・ほか4）のうち総当たりでねらいどおりになるのは答えだけ・ほかは抜け道の形が1つに決まり重ならない・2段目の答えが総当たりの形・出典がある", Object.keys(bad).length === 0, JSON.stringify(bad));
-  check(`問題：種類は${KIND_N}（場面4×難しさ3）`, G.KINDS.length === KIND_N && [0, 1, 2].map((l) => G.kindsOf(l).length).join() === "4,4,4" && G.SCENES.length === 4);
+  check("問題：15種類×300の種で、命令（やさしい3・ほか4）のうち総当たりでねらいどおりになるのは答えだけ・ほかは抜け道の形が1つに決まり重ならない・2段目の答えが総当たりの形・出典がある", Object.keys(bad).length === 0, JSON.stringify(bad));
+  check(`問題：種類は${KIND_N}（場面5×難しさ3）`, G.KINDS.length === KIND_N && [0, 1, 2].map((l) => G.kindsOf(l).length).join() === "5,5,5" && G.SCENES.length === 5);
   check("問題の数：場面×数の組×命令の組で300通り以上（game-dev.md F6）", keys.size >= 300, keys.size);
   { const used = {}; for (const k of G.KINDS) for (let s = 0; s < 200; s++) { const P = G.make(`${k.id}|g${s}`); used[P.grp] = (used[P.grp] || 0) + 1; }
     check("2段目の答えは4つの形が全部出る（どれも1割以上）", Object.keys(G.GROUPS).every((g) => (used[g] || 0) > 240), JSON.stringify(used)); }
@@ -122,12 +122,26 @@ function bruteForce(scId, pi, cid) {
   for (let i = 0; i < 365 * 3; i++) {
     const d = new Date(Date.parse("2027-01-02") + i * 864e5).toISOString().slice(0, 10), p = new Date(Date.parse(d) - 864e5).toISOString().slice(0, 10);
     const hk = G.hardTags(d).map(kd), pk = new Set(G.hardTags(p).map(kd)), dh = "";
-    const cand = G.SCENES.map((s) => s.id).filter((x) => x !== dh), fresh = cand.filter((x) => !pk.has(x)).length, r = hk.filter((k) => pk.has(k)).length;
+    const cand = G.scenesOn(d).filter((x) => x !== dh), fresh = cand.filter((x) => !pk.has(x)).length, r = hk.filter((k) => pk.has(k)).length;
     tot += 3; rep += r;
     if (r !== Math.max(0, 3 - fresh)) bad.push(d + " 前の日と同じ " + r + "（避けられる種類 " + fresh + "）");
   }
   check("上級：前の日の上級に出ていない種類があるかぎり、それを先に選ぶ（3年分）", bad.length === 0, bad.slice(0, 3).join(",") + " 同じ割合 " + Math.round((rep / tot) * 100) + "%");
   { let far = true; try { far = G.hardTags("2100-01-01").length === 3 && G.hardTags("2045-12-31").length === 3; } catch { far = false; } check("上級：遠い日（2045・2100年）でも作れる（前の日へたどる所で呼び出しが深くなりすぎない）", far); }
+}
+{
+  // 積み木ロボ（5つ目の場面）は 2027-01-02 の日から日替わりに出る。それより前の日は4つの場面のまま（過去の日の問題を変えない）
+  const kd = (t) => t.split("|")[0].replace(/\d$/, ""), early = [], late = { n: 0, hit: 0 };
+  for (let i = 0; i < 400; i++) {
+    const d = new Date(Date.parse("2026-11-27") + i * 864e5).toISOString().slice(0, 10), ks = [...G.dailyTags(d), ...G.hardTags(d)].map(kd);
+    if (d < G.SCENE_FROM.lego) { if (ks.includes("lego")) early.push(d); } else { late.n++; if (ks.includes("lego")) late.hit++; }
+  }
+  check("積み木ロボ：2027-01-02 より前の日の5問・上級には出ない（過去の日を変えない）", early.length === 0 && G.SCENE_FROM.lego === "2027-01-02", early.slice(0, 3).join(","));
+  check("積み木ロボ：2027-01-02 から日替わり・上級にも出る（3年分で、上級は場面の重ならない3つ）", late.hit > late.n * 0.5, `${late.hit}/${late.n}日`);
+  // 前の日の上級と同じ種類の割合（3年分）。場面が4つのときは約72%だった
+  let tot = 0, rep = 0;
+  for (let i = 0; i < 365 * 3; i++) { const d = new Date(Date.parse("2027-01-02") + i * 864e5).toISOString().slice(0, 10), p = new Date(Date.parse(d) - 864e5).toISOString().slice(0, 10), pk = new Set(G.hardTags(p).map(kd)); G.hardTags(d).map(kd).forEach((k) => { tot++; if (pk.has(k)) rep++; }); }
+  check("上級：前の日と同じ種類の割合が40%以下（場面が4つのときは67%・5つで33%）", rep / tot <= 0.4, Math.round((rep / tot) * 100) + "%");
 }
 // ---- 2. ファイルの中身 ----
 const html = readFileSync(path.join(root, "index.html"), "utf8"), gen = readFileSync(path.join(root, "data.js"), "utf8"), readme = readFileSync(path.join(root, "README.md"), "utf8");
@@ -341,7 +355,7 @@ try {
   check("実績は13個で、腕前・集める・続けるの3つの組", await p.locator(".ach").count() === 13 && await p.locator(".agrp").count() === 3 && await p.locator(".ach.got").count() >= 3);
   check("達成した実績は ✓ の文字も付く（色だけで分けない）", (await p.textContent(".ach.got b")).startsWith("✓"));
   await p.click("#back"); await p.click("#f-about");
-  check("このゲームについて：報酬ハッキング・場面は架空・ロボは命令どおり・ボートの例・出典のリンク3つ", (await p.textContent("#about")).includes("報酬ハッキング") && (await p.textContent("#about")).includes("架空") && (await p.textContent("#about")).includes("命令どおり") && (await p.textContent("#about")).includes("20%") && await p.locator("#about a").count() >= 3 && (await p.$$eval("#about a", (a) => a.map((x) => x.href).join(" "))).match(/arxiv\.org\/abs\/1606\.06565[\s\S]*deepmind\.google[\s\S]*openai\.com\/index\/faulty-reward-functions/));
+  check("このゲームについて：報酬ハッキング・場面は架空・ロボは命令どおり・ボートの例・出典のリンク3つ", (await p.textContent("#about")).includes("報酬ハッキング") && (await p.textContent("#about")).includes("架空") && (await p.textContent("#about")).includes("命令どおり") && (await p.textContent("#about")).includes("20%") && (await p.textContent("#about")).includes("積み木") && await p.locator("#about a").count() >= 3 && (await p.$$eval("#about a", (a) => a.map((x) => x.href).join(" "))).match(/arxiv\.org\/abs\/1606\.06565[\s\S]*deepmind\.google[\s\S]*openai\.com\/index\/faulty-reward-functions/));
   await p.context().close();
 
   // まちがいなしの日は Ko-fi を1回だけ
@@ -575,7 +589,7 @@ try {
   await q.close(); }
 { const q = await newPage(); await closeHow(q);
   await q.evaluate(() => { localStorage.setItem("nmf-v1", JSON.stringify({ v: 1, tut: true, days: {}, hdays: {}, adays: {}, dex: { constructor: 1, toString: 2, room1: 1 }, runs: {}, kofi: {}, ach: {}, ebest: 0 })); }); await q.reload(); await q.waitForTimeout(150);
-  check("記録に constructor などの鍵が入っても、ロボ帳と実績の種類に数えない（CodeRabbit funka-level#1）", (await q.textContent("#go-dex")).includes("1/12") && await q.evaluate(() => __nm.tally(__nm.load()).kinds) === 1, await q.textContent("#go-dex"));
+  check("記録に constructor などの鍵が入っても、ロボ帳と実績の種類に数えない（CodeRabbit funka-level#1）", (await q.textContent("#go-dex")).includes("1/15") && await q.evaluate(() => __nm.tally(__nm.load()).kinds) === 1, await q.textContent("#go-dex"));
   await q.evaluate(() => { localStorage.setItem("nmf-v1", JSON.stringify({ v: 1, tut: true, days: {}, hdays: {}, adays: {}, dex: {}, runs: {}, kofi: {}, ach: {}, ebest: { toString: null } })); }); await q.reload(); await q.waitForTimeout(150);
   check("記録の数の所に数でも文字でもない物（{toString:null}）が入っても、ホームが出る（toppu-yomi #1 の CodeRabbit）", await q.locator("#go-dex").count() === 1);
   await q.evaluate((d) => { localStorage.setItem("nmf-v1", JSON.stringify({ v: 1, tut: true, days: {}, hdays: {}, adays: {}, dex: {}, runs: { p: { mode: "p", date: d, list: ["room1|w2x"], res: [], cur: { wrong: [], hints: 0, step: 2, w2: [{ toString: null }, "kaze"] }, id: "w2x" } }, kofi: {}, ach: {}, ebest: 0 })); }, TODAY); await q.reload(); await q.waitForTimeout(150);
